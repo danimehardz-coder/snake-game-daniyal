@@ -1,0 +1,7 @@
+
+<div id="overlay">
+    <img src="poster.png" alt="Neon Turbo Poster" style="width: 250px; margin-bottom: 15px; border-radius: 10px; border: 2px solid #00f2ff;">
+    <h1 id="status-text" style="margin-bottom: 10px;">NEON TURBO</h1>
+    <p id="final-stats" style="margin-bottom: 20px; color: #aaa;"></p>
+    <button onclick="startGame()">Start Mission</button>
+</div>
