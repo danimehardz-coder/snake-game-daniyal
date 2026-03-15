@@ -2,168 +2,716 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Daniyal's Turbo Neon Snake</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Daniyal's Pro Snake Game</title>
     <style>
-        body { background-color: #0d0d0d; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; color: #00f2ff; font-family: 'Courier New', Courier, monospace; }
-        #game-container { position: relative; border: 4px solid #00f2ff; box-shadow: 0 0 25px #00f2ff; border-radius: 10px; }
-        canvas { background-color: #000; display: block; border-radius: 5px; }
-        .stats { display: flex; justify-content: space-around; width: 450px; margin-bottom: 10px; font-size: 18px; font-weight: bold; }
-        #overlay { position: absolute; top: 0; left: 0; width: 400px; height: 400px; background: rgba(0, 0, 0, 0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; }
-        button { padding: 12px 30px; font-size: 18px; background: transparent; color: #00f2ff; border: 2px solid #00f2ff; cursor: pointer; border-radius: 5px; transition: 0.3s; }
-        button:hover { background: #00f2ff; color: #000; box-shadow: 0 0 20px #00f2ff; }
-        .level-up { color: #ff0055; font-size: 24px; animation: blink 0.5s infinite; }
-        @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background: #1a1a2e;
+            color: white;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+        canvas {
+            border: 5px solid #16213e;
+            background: #0f3460;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            max-width: 90vw;
+            max-height: 70vh;
+        }
+        .profile-section {
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        .profile-pic {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: 2px solid #e94560;
+            object-fit: cover;
+        }
+        .score-board {
+            font-size: 24px;
+            margin: 10px;
+            color: #e94560;
+        }
+        .hint {
+            font-size: 12px;
+            color: #888;
+        }
     </style>
 </head>
 <body>
 
-    <div class="stats">
-        <div>SCORE: <span id="score">0</span></div>
-        <div style="color: #ff0055;">LEVEL: <span id="level">1</span></div>
-        <div>BEST: <span id="highScore">0</span></div>
+    <div class="profile-section">
+        <img src="https://via.placeholder.com/60" alt="Daniyal" class="profile-pic" id="myPhoto">
+        <h3>Daniyal's Snake Pro</h3>
     </div>
 
-    <div id="game-container">
-        <canvas id="snakeGame" width="400" height="400"></canvas>
-        <div id="overlay">
-            <h1 id="status-text" style="margin-bottom: 10px;">NEON TURBO</h1>
-            <p id="final-stats" style="margin-bottom: 20px; color: #aaa;"></p>
-            <button onclick="startGame()">Start Mission</button>
-        </div>
-    </div>
+    <div class="score-board">Score: <span id="score">0</span></div>
+    
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+    
+    <p class="hint">Swipe on screen to play!</p>
 
     <script>
-        const canvas = document.getElementById("snakeGame");
+        const canvas = document.getElementById("gameCanvas");
         const ctx = canvas.getContext("2d");
         const scoreElement = document.getElementById("score");
-        const levelElement = document.getElementById("level");
-        const highScoreElement = document.getElementById("highScore");
-        const overlay = document.getElementById("overlay");
-        const statusText = document.getElementById("status-text");
 
-        let box = 20;
         let score = 0;
-        let highScore = 0;
-        let level = 1;
-        let snake = [];
-        let food = {};
-        let d;
-        let gameLoop;
-        let speed = 120; // Starting speed (ms)
+        let snake = [{x: 200, y: 200}];
+        let dx = 20;
+        let dy = 0;
+        let foodX, foodY;
+        let gameSpeed = 100;
 
-        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        function playSound(freq, type, duration, vol=0.1) {
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.type = type;
-            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-            osc.connect(gain); gain.connect(audioCtx.destination);
-            osc.start(); osc.stop(audioCtx.currentTime + duration);
+        // Start Game
+        createFood();
+        main();
+
+        function main() {
+            if (didGameEnd()) {
+                alert("Game Over! Score: " + score);
+                location.reload();
+                return;
+            }
+            setTimeout(function onTick() {
+                clearCanvas();
+                drawFood();
+                advanceSnake();
+                drawSnake();
+                main();
+            }, gameSpeed);
         }
 
-        function init() {
-            snake = [{ x: 9 * box, y: 10 * box }];
-            d = null; score = 0; level = 1; speed = 120;
-            scoreElement.innerHTML = score;
-            levelElement.innerHTML = level;
-            spawnFood();
+        function clearCanvas() {
+            ctx.fillStyle = "#0f3460";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
         }
 
-        function spawnFood() {
-            food = {
-                x: Math.floor(Math.random() * 19) * box,
-                y: Math.floor(Math.random() * 19) * box
-            };
+        function drawSnake() {
+            snake.forEach(part => {
+                ctx.fillStyle = "#e94560";
+                ctx.strokeStyle = "#1a1a2e";
+                ctx.fillRect(part.x, part.y, 20, 20);
+                ctx.strokeRect(part.x, part.y, 20, 20);
+            });
         }
 
-        document.addEventListener("keydown", (e) => {
-            if(e.keyCode == 37 && d != "RIGHT") d = "LEFT";
-            if(e.keyCode == 38 && d != "DOWN") d = "UP";
-            if(e.keyCode == 39 && d != "LEFT") d = "RIGHT";
-            if(e.keyCode == 40 && d != "UP") d = "DOWN";
+        function advanceSnake() {
+            const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+            snake.unshift(head);
+            if (head.x === foodX && head.y === foodY) {
+                score += 10;
+                scoreElement.innerHTML = score;
+                createFood();
+            } else {
+                snake.pop();
+            }
+        }
+
+        function didGameEnd() {
+            for (let i = 4; i < snake.length; i++) {
+                if (snake[i].x === snake[0].x && snake[i].y === snake[0].y) return true;
+            }
+            const hitLeftWall = snake[0].x < 0;
+            const hitRightWall = snake[0].x > canvas.width - 20;
+            const hitTopWall = snake[0].y < 0;
+            const hitBottomWall = snake[0].y > canvas.height - 20;
+            return hitLeftWall || hitRightWall || hitTopWall || hitBottomWall;
+        }
+
+        function createFood() {
+            foodX = Math.round((Math.random() * (canvas.width-20)) / 20) * 20;
+            foodY = Math.round((Math.random() * (canvas.height-20)) / 20) * 20;
+        }
+
+        function drawFood() {
+            ctx.fillStyle = "#4ef037";
+            ctx.fillRect(foodX, foodY, 20, 20);
+        }
+
+        // --- SWIPE CONTROLS LOGIC ---
+        let touchstartX = 0;
+        let touchstartY = 0;
+        let touchendX = 0;
+        let touchendY = 0;
+
+        document.addEventListener('touchstart', e => {
+            touchstartX = e.changedTouches[0].screenX;
+            touchstartY = e.changedTouches[0].screenY;
         });
 
-        function draw() {
-            ctx.fillStyle = "black";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        document.addEventListener('touchend', e => {
+            touchendX = e.changedTouches[0].screenX;
+            touchendY = e.changedTouches[0].screenY;
+            handleGesture();
+        });
 
-            // Grid Effect
-            ctx.strokeStyle = "#111";
-            for(let i=0; i<canvas.width; i+=box) {
-                ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,400); ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(400,i); ctx.stroke();
-            }
+        function handleGesture() {
+            const xDiff = touchendX - touchstartX;
+            const yDiff = touchendY - touchstartY;
 
-            for(let i = 0; i < snake.length; i++) {
-                ctx.fillStyle = (i == 0) ? "#00f2ff" : "#005a60";
-                ctx.shadowBlur = (i==0) ? 15 : 0;
-                ctx.shadowColor = "#00f2ff";
-                ctx.fillRect(snake[i].x+1, snake[i].y+1, box-2, box-2);
-            }
-
-            ctx.fillStyle = "#ff0055";
-            ctx.shadowBlur = 15; ctx.shadowColor = "#ff0055";
-            ctx.fillRect(food.x+2, food.y+2, box-4, box-4);
-            ctx.shadowBlur = 0;
-
-            let snakeX = snake[0].x;
-            let snakeY = snake[0].y;
-
-            if( d == "LEFT") snakeX -= box;
-            if( d == "UP") snakeY -= box;
-            if( d == "RIGHT") snakeX += box;
-            if( d == "DOWN") snakeY += box;
-
-            if(snakeX == food.x && snakeY == food.y) {
-                score++;
-                scoreElement.innerHTML = score;
-                if(score % 5 === 0) {
-                    level++;
-                    levelElement.innerHTML = level;
-                    speed = Math.max(50, speed - 10); // Increase speed
-                    playSound(800, 'square', 0.2); // Level up sound
-                    clearInterval(gameLoop);
-                    gameLoop = setInterval(draw, speed);
-                }
-                if(score > highScore) {
-                    highScore = score;
-                    highScoreElement.innerHTML = highScore;
-                }
-                playSound(600, 'sine', 0.1);
-                spawnFood();
+            if (Math.abs(xDiff) > Math.abs(yDiff)) {
+                if (xDiff > 0 && dx === 0) { dx = 20; dy = 0; } // Right
+                else if (xDiff < 0 && dx === 0) { dx = -20; dy = 0; } // Left
             } else {
-                if(d) snake.pop();
+                if (yDiff > 0 && dy === 0) { dx = 0; dy = 20; } // Down
+                else if (yDiff < 0 && dy === 0) { dx = 0; dy = -20; } // Up
             }
-
-            let newHead = { x: snakeX, y: snakeY };
-
-            if(d && (snakeX < 0 || snakeY < 0 || snakeX >= canvas.width || snakeY >= canvas.height || collision(newHead, snake))) {
-                clearInterval(gameLoop);
-                playSound(100, 'sawtooth', 0.5, 0.2);
-                overlay.style.display = "flex";
-                statusText.innerHTML = "GAME OVER";
-                document.getElementById("final-stats").innerHTML = `Score: ${score} | Level: ${level}`;
-            }
-
-            if(d) snake.unshift(newHead);
         }
 
-        function collision(head, array) {
-            for(let i = 0; i < array.length; i++) {
-                if(head.x == array[i].x && head.y == array[i].y) return true;
+        // Keyboard support for PC
+        document.addEventListener("keydown", (e) => {
+            const keyPressed = e.keyCode;
+            if (keyPressed === 37 && dx === 0) { dx = -20; dy = 0; }
+            if (keyPressed === 38 && dy === 0) { dx = 0; dy = -20; }
+            if (keyPressed === 39 && dx === 0) { dx = 20; dy = 0; }
+            if (keyPressed === 40 && dy === 0) { dx = 0; dy = 20; }
+        });
+    </script>
+</body>
+</html><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Daniyal's Pro Snake Game</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background: #1a1a2e;
+            color: white;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+        canvas {
+            border: 5px solid #16213e;
+            background: #0f3460;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            max-width: 90vw;
+            max-height: 70vh;
+        }
+        .profile-section {
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        .profile-pic {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: 2px solid #e94560;
+            object-fit: cover;
+        }
+        .score-board {
+            font-size: 24px;
+            margin: 10px;
+            color: #e94560;
+        }
+        .hint {
+            font-size: 12px;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="profile-section">
+        <img src="https://via.placeholder.com/60" alt="Daniyal" class="profile-pic" id="myPhoto">
+        <h3>Daniyal's Snake Pro</h3>
+    </div>
+
+    <div class="score-board">Score: <span id="score">0</span></div>
+    
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+    
+    <p class="hint">Swipe on screen to play!</p>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreElement = document.getElementById("score");
+
+        let score = 0;
+        let snake = [{x: 200, y: 200}];
+        let dx = 20;
+        let dy = 0;
+        let foodX, foodY;
+        let gameSpeed = 100;
+
+        // Start Game
+        createFood();
+        main();
+
+        function main() {
+            if (didGameEnd()) {
+                alert("Game Over! Score: " + score);
+                location.reload();
+                return;
             }
-            return false;
+            setTimeout(function onTick() {
+                clearCanvas();
+                drawFood();
+                advanceSnake();
+                drawSnake();
+                main();
+            }, gameSpeed);
         }
 
-        function startGame() {
-            if (audioCtx.state === 'suspended') audioCtx.resume();
-            init();
-            overlay.style.display = "none";
-            if(gameLoop) clearInterval(gameLoop);
-            gameLoop = setInterval(draw, speed);
+        function clearCanvas() {
+            ctx.fillStyle = "#0f3460";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
         }
+
+        function drawSnake() {
+            snake.forEach(part => {
+                ctx.fillStyle = "#e94560";
+                ctx.strokeStyle = "#1a1a2e";
+                ctx.fillRect(part.x, part.y, 20, 20);
+                ctx.strokeRect(part.x, part.y, 20, 20);
+            });
+        }
+
+        function advanceSnake() {
+            const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+            snake.unshift(head);
+            if (head.x === foodX && head.y === foodY) {
+                score += 10;
+                scoreElement.innerHTML = score;
+                createFood();
+            } else {
+                snake.pop();
+            }
+        }
+
+        function didGameEnd() {
+            for (let i = 4; i < snake.length; i++) {
+                if (snake[i].x === snake[0].x && snake[i].y === snake[0].y) return true;
+            }
+            const hitLeftWall = snake[0].x < 0;
+            const hitRightWall = snake[0].x > canvas.width - 20;
+            const hitTopWall = snake[0].y < 0;
+            const hitBottomWall = snake[0].y > canvas.height - 20;
+            return hitLeftWall || hitRightWall || hitTopWall || hitBottomWall;
+        }
+
+        function createFood() {
+            foodX = Math.round((Math.random() * (canvas.width-20)) / 20) * 20;
+            foodY = Math.round((Math.random() * (canvas.height-20)) / 20) * 20;
+        }
+
+        function drawFood() {
+            ctx.fillStyle = "#4ef037";
+            ctx.fillRect(foodX, foodY, 20, 20);
+        }
+
+        // --- SWIPE CONTROLS LOGIC ---
+        let touchstartX = 0;
+        let touchstartY = 0;
+        let touchendX = 0;
+        let touchendY = 0;
+
+        document.addEventListener('touchstart', e => {
+            touchstartX = e.changedTouches[0].screenX;
+            touchstartY = e.changedTouches[0].screenY;
+        });
+
+        document.addEventListener('touchend', e => {
+            touchendX = e.changedTouches[0].screenX;
+            touchendY = e.changedTouches[0].screenY;
+            handleGesture();
+        });
+
+        function handleGesture() {
+            const xDiff = touchendX - touchstartX;
+            const yDiff = touchendY - touchstartY;
+
+            if (Math.abs(xDiff) > Math.abs(yDiff)) {
+                if (xDiff > 0 && dx === 0) { dx = 20; dy = 0; } // Right
+                else if (xDiff < 0 && dx === 0) { dx = -20; dy = 0; } // Left
+            } else {
+                if (yDiff > 0 && dy === 0) { dx = 0; dy = 20; } // Down
+                else if (yDiff < 0 && dy === 0) { dx = 0; dy = -20; } // Up
+            }
+        }
+
+        // Keyboard support for PC
+        document.addEventListener("keydown", (e) => {
+            const keyPressed = e.keyCode;
+            if (keyPressed === 37 && dx === 0) { dx = -20; dy = 0; }
+            if (keyPressed === 38 && dy === 0) { dx = 0; dy = -20; }
+            if (keyPressed === 39 && dx === 0) { dx = 20; dy = 0; }
+            if (keyPressed === 40 && dy === 0) { dx = 0; dy = 20; }
+        });
+    </script>
+</body>
+</html><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Daniyal's Pro Snake Game</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background: #1a1a2e;
+            color: white;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+        canvas {
+            border: 5px solid #16213e;
+            background: #0f3460;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            max-width: 90vw;
+            max-height: 70vh;
+        }
+        .profile-section {
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        .profile-pic {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: 2px solid #e94560;
+            object-fit: cover;
+        }
+        .score-board {
+            font-size: 24px;
+            margin: 10px;
+            color: #e94560;
+        }
+        .hint {
+            font-size: 12px;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="profile-section">
+        <img src="https://via.placeholder.com/60" alt="Daniyal" class="profile-pic" id="myPhoto">
+        <h3>Daniyal's Snake Pro</h3>
+    </div>
+
+    <div class="score-board">Score: <span id="score">0</span></div>
+    
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+    
+    <p class="hint">Swipe on screen to play!</p>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreElement = document.getElementById("score");
+
+        let score = 0;
+        let snake = [{x: 200, y: 200}];
+        let dx = 20;
+        let dy = 0;
+        let foodX, foodY;
+        let gameSpeed = 100;
+
+        // Start Game
+        createFood();
+        main();
+
+        function main() {
+            if (didGameEnd()) {
+                alert("Game Over! Score: " + score);
+                location.reload();
+                return;
+            }
+            setTimeout(function onTick() {
+                clearCanvas();
+                drawFood();
+                advanceSnake();
+                drawSnake();
+                main();
+            }, gameSpeed);
+        }
+
+        function clearCanvas() {
+            ctx.fillStyle = "#0f3460";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function drawSnake() {
+            snake.forEach(part => {
+                ctx.fillStyle = "#e94560";
+                ctx.strokeStyle = "#1a1a2e";
+                ctx.fillRect(part.x, part.y, 20, 20);
+                ctx.strokeRect(part.x, part.y, 20, 20);
+            });
+        }
+
+        function advanceSnake() {
+            const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+            snake.unshift(head);
+            if (head.x === foodX && head.y === foodY) {
+                score += 10;
+                scoreElement.innerHTML = score;
+                createFood();
+            } else {
+                snake.pop();
+            }
+        }
+
+        function didGameEnd() {
+            for (let i = 4; i < snake.length; i++) {
+                if (snake[i].x === snake[0].x && snake[i].y === snake[0].y) return true;
+            }
+            const hitLeftWall = snake[0].x < 0;
+            const hitRightWall = snake[0].x > canvas.width - 20;
+            const hitTopWall = snake[0].y < 0;
+            const hitBottomWall = snake[0].y > canvas.height - 20;
+            return hitLeftWall || hitRightWall || hitTopWall || hitBottomWall;
+        }
+
+        function createFood() {
+            foodX = Math.round((Math.random() * (canvas.width-20)) / 20) * 20;
+            foodY = Math.round((Math.random() * (canvas.height-20)) / 20) * 20;
+        }
+
+        function drawFood() {
+       mm     ctx.fillStyle = "#4ef037";
+            ctx.fillRect(foodX, foodY, 20, 20);
+        }
+
+        // --- SWIPE CONTROLS LOGIC ---
+        let touchstartX = 0;
+        let touchstartY = 0;
+        let touchendX = 0;
+        let touchendY = 0;
+
+        document.addEventListener('touchstart', e => {
+            touchstartX = e.changedTouches[0].screenX;
+            touchstartY = e.changedTouches[0].screenY;
+        });
+
+        document.addEventListener('touchend', e => {
+            touchendX = e.changedTouches[0].screenX;
+            touchendY = e.changedTouches[0].screenY;
+            handleGesture();
+        });
+
+        function handleGesture() {
+            const xDiff = touchendX - touchstartX;
+            const yDiff = touchendY - touchstartY;
+
+            if (Math.abs(xDiff) > Math.abs(yDiff)) {
+                if (xDiff > 0 && dx === 0) { dx = 20; dy = 0; } // Right
+                else if (xDiff < 0 && dx === 0) { dx = -20; dy = 0; } // Left
+            } else {
+                if (yDiff > 0 && dy === 0) { dx = 0; dy = 20; } // Down
+                else if (yDiff < 0 && dy === 0) { dx = 0; dy = -20; } // Up
+            }
+        }
+
+        // Keyboard support for PC
+        document.addEventListener("keydown", (e) => {
+            const keyPressed = e.keyCode;
+            if (keyPressed === 37 && dx === 0) { dx = -20; dy = 0; }
+            if (keyPressed === 38 && dy === 0) { dx = 0; dy = -20; }
+            if (keyPressed === 39 && dx === 0) { dx = 20; dy = 0; }
+            if (keyPressed === 40 && dy === 0) { dx = 0; dy = 20; }
+        });
+    </script>
+</body>
+</html><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Daniyal's Pro Snake Game</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background: #1a1a2e;
+            color: white;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+        canvas {
+            border: 5px solid #16213e;
+            background: #0f3460;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            max-width: 90vw;
+            max-height: 70vh;
+        }
+        .profile-section {
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        .profile-pic {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: 2px solid #e94560;
+            object-fit: cover;
+        }
+        .score-board {
+            font-size: 24px;
+            margin: 10px;
+            color: #e94560;
+        }
+        .hint {
+            font-size: 12px;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="profile-section">
+        <img src="https://via.placeholder.com/60" alt="Daniyal" class="profile-pic" id="myPhoto">
+        <h3>Daniyal's Snake Pro</h3>
+    </div>
+
+    <div class="score-board">Score: <span id="score">0</span></div>
+    
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+    
+    <p class="hint">Swipe on screen to play!</p>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreElement = document.getElementById("score");
+
+        let score = 0;
+        let snake = [{x: 200, y: 200}];
+        let dx = 20;
+        let dy = 0;
+        let foodX, foodY;
+        let gameSpeed = 100;
+
+        // Start Game
+        createFood();
+        main();
+
+        function main() {
+            if (didGameEnd()) {
+                alert("Game Over! Score: " + score);
+                location.reload();
+                return;
+            }
+            setTimeout(function onTick() {
+                clearCanvas();
+                drawFood();
+                advanceSnake();
+                drawSnake();
+                main();
+            }, gameSpeed);
+        }
+
+        function clearCanvas() {
+            ctx.fillStyle = "#0f3460";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function drawSnake() {
+            snake.forEach(part => {
+                ctx.fillStyle = "#e94560";
+                ctx.strokeStyle = "#1a1a2e";
+                ctx.fillRect(part.x, part.y, 20, 20);
+                ctx.strokeRect(part.x, part.y, 20, 20);
+            });
+        }
+
+        function advanceSnake() {
+            const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+            snake.unshift(head);
+            if (head.x === foodX && head.y === foodY) {
+                score += 10;
+                scoreElement.innerHTML = score;
+                createFood();
+            } else {
+                snake.pop();
+            }
+        }
+
+        function didGameEnd() {
+            for (let i = 4; i < snake.length; i++) {
+                if (snake[i].x === snake[0].x && snake[i].y === snake[0].y) return true;
+            }
+            const hitLeftWall = snake[0].x < 0;
+            const hitRightWall = snake[0].x > canvas.width - 20;
+            const hitTopWall = snake[0].y < 0;
+            const hitBottomWall = snake[0].y > canvas.height - 20;
+            return hitLeftWall || hitRightWall || hitTopWall || hitBottomWall;
+        }
+
+        function createFood() {
+            foodX = Math.round((Math.random() * (canvas.width-20)) / 20) * 20;
+            foodY = Math.round((Math.random() * (canvas.height-20)) / 20) * 20;
+        }
+
+        function drawFood() {
+            ctx.fillStyle = "#4ef037";
+            ctx.fillRect(foodX, foodY, 20, 20);
+        }
+
+        // --- SWIPE CONTROLS LOGIC ---
+        let touchstartX = 0;
+        let touchstartY = 0;
+        let touchendX = 0;
+        let touchendY = 0;
+
+        document.addEventListener('touchstart', e => {
+            touchstartX = e.changedTouches[0].screenX;
+            touchstartY = e.changedTouches[0].screenY;
+        });
+
+        document.addEventListener('touchend', e => {
+            touchendX = e.changedTouches[0].screenX;
+            touchendY = e.changedTouches[0].screenY;
+            handleGesture();
+        });
+
+        function handleGesture() {
+            const xDiff = touchendX - touchstartX;
+            const yDiff = touchendY - touchstartY;
+
+            if (Math.abs(xDiff) > Math.abs(yDiff)) {
+                if (xDiff > 0 && dx === 0) { dx = 20; dy = 0; } // Right
+                else if (xDiff < 0 && dx === 0) { dx = -20; dy = 0; } // Left
+            } else {
+                if (yDiff > 0 && dy === 0) { dx = 0; dy = 20; } // Down
+                else if (yDiff < 0 && dy === 0) { dx = 0; dy = -20; } // Up
+            }
+        }
+
+        // Keyboard support for PC
+        document.addEventListener("keydown", (e) => {
+            const keyPressed = e.keyCode;
+            if (keyPressed === 37 && dx === 0) { dx = -20; dy = 0; }
+            if (keyPressed === 38 && dy === 0) { dx = 0; dy = -20; }
+            if (keyPressed === 39 && dx === 0) { dx = 20; dy = 0; }
+            if (keyPressed === 40 && dy === 0) { dx = 0; dy = 20; }
+        });
     </script>
 </body>
 </html>
